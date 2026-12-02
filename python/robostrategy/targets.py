@@ -2,7 +2,7 @@ import os
 import numpy as np
 from peewee import JOIN, fn
 import astropy.io.ascii
-import sdssdb.peewee.sdss5db.targetdb as targetdb
+import sdssdb.peewee.sdss5db.targetdb_as5 as targetdb
 # import sdssdb.peewee.sdss5db.catalogdb as catalogdb
 
 # won't work on the mountain, don't forget a utah solution

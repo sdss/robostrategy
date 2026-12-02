@@ -1,3 +1,4 @@
+import glob
 import os
 import time
 
@@ -10,18 +11,14 @@ from mugatu.fpsdesign import FPSDesign
 import roboscheduler.cadence
 import robostrategy.field as field
 from robostrategy.targets import get_targets, target_dtype
-from sdssdb.peewee.sdss5db import database
-
-
-roboscheduler.cadence.CadenceList().fromdb(version='v1')
 
 
 def query_field(racen, deccen, field_id=999999, 
                 cartons=[], cache=False, cacheDir=None, 
-                observatory=None):
+                observatory=None, clobber=False):
     """
     Query the targets for a given field and list of cartons.
-    
+
     Parameters
     ----------
     racen : float
@@ -38,7 +35,9 @@ def query_field(racen, deccen, field_id=999999,
         Directory to store cached results. Required if cache is True.
     observatory : str
         Observatory name, 'APO' or 'LCO'
-    
+    clobber : bool, optional
+        Whether to overwrite existing cached target file. Default is False.
+
     Returns
     -------
     targets : numpy structured array
@@ -59,7 +58,7 @@ def query_field(racen, deccen, field_id=999999,
         assert cacheDir is not None, "cacheDir must be provided to cache files"
         if not os.path.exists(cacheDir):
             os.makedirs(cacheDir)
-        elif os.path.isfile(f"{cacheDir}/{field_id}.fits"):
+        elif os.path.isfile(f"{cacheDir}/{field_id}.fits") and not clobber:
             print(f"Reading cached targets for field {field_id} from {cacheDir}/{field_id}.fits")
             return fitsio.read(f"{cacheDir}/{field_id}.fits")
 
@@ -102,13 +101,31 @@ def query_field(racen, deccen, field_id=999999,
         if tmp_targets is None:
             continue
 
+        assert len(tmp_targets) == len(np.unique(tmp_targets["rsid"])), f"Duplicate rsid in carton {name} for field {field_id}"
+
+        tmp_targets["stage"] = carton["stage"]
+        if "cadence" in carton:
+            tmp_targets["cadence"] = carton["cadence"]
+        if "up_prioritize" in carton:
+            tmp_targets["priority"] -= carton["up_prioritize"]
+
         targets[nt:nt + len(tmp_targets)] = tmp_targets
         nt = nt + len(tmp_targets)
+
+    assert len(targets) == len(np.unique(targets["rsid"])), f"Duplicate rsid for field {field_id}"
 
     if cache:
         fitsio.write(f"{cacheDir}/{field_id}.fits", targets, clobber=True)
 
     return targets
+
+
+def writeValidation(path, result):
+    """
+    For now we'll write validation results to short files to collate later
+    """
+    with open(path, "w") as log:
+        print(result, file=log)
 
 
 def assign_field(racen, deccen, targtab,
@@ -150,6 +167,16 @@ def assign_field(racen, deccen, targtab,
     if not os.path.exists(cacheDir):
         os.makedirs(cacheDir)
 
+    rundir = os.path.dirname(cacheDir)
+    cadfiles = glob.glob(os.path.join(rundir, "cadence*fits"))
+    if len(cadfiles) > 0:
+        print(f"Using cadence file {cadfiles[0]}")
+        roboscheduler.cadence.CadenceList().fromfits(cadfiles[0])
+    else:
+        print("No cadence file found in {rundir}, using default test cadence".format(rundir=rundir))
+        test_cads = os.getenv("ROBOSTRATEGY_DATA") + "/test_cadences.fits"
+        roboscheduler.cadence.CadenceList().fromfits(test_cads)
+
     fitsoutfname = os.path.join(cacheDir, f"field_{field_id}.fits")
 
     obsTime = Time.now().jd
@@ -157,9 +184,9 @@ def assign_field(racen, deccen, targtab,
     print(f"Making designs for {field_id} at {racen:.5f} {deccen:+.5f}")
     start = time.time()
 
-    if observatory == "APO":
+    if observatory.upper() == "APO":
         position_angle = 40.
-    elif observatory == "LCO":
+    elif observatory.upper() == "LCO":
         position_angle = 270.
 
     fiberType = np.zeros(len(targtab), dtype=(np.unicode_, 6))
@@ -172,12 +199,14 @@ def assign_field(racen, deccen, targtab,
     f = field.Field(racen=racen, deccen=deccen, pa=position_angle,
                     field_cadence=cadence, observatory=observatory.lower(),
                     offset_min_skybrightness=0.0, observe_epoch="2026-07-01",
-                    verbose=True,
+                    verbose=True, veryverbose=False,
                     #bright_neighbors=False, reset_bright=True,
     )
     if design_mode is not None:
-        nepochs = int(cadence.split("_")[-1].split("x")[0])
-        f.design_mode = np.array([design_mode for i in range(nepochs)])
+        clist = roboscheduler.cadence.CadenceList()
+        cad = clist.cadences[cadence]
+        # nepochs = int(cadence.split("_")[-1].split("x")[0])
+        f.design_mode = np.array([design_mode for i in range(cad.nepochs)])
     print("design_mode", f.design_mode)
 
     # assign targets
@@ -200,25 +229,31 @@ def assign_field(racen, deccen, targtab,
                            exp=0,
                            offset_min_skybrightness=0.0)
     print("Mugatu validation...")
+
+    validation_path = os.path.join(cacheDir, f"validation_{field_id}.txt")
     try:
         fps_design.validate_design()
-    except:
+    except Exception as e:
+        writeValidation(validation_path, f"Validation failed, \n {e}")
         return fitsoutfname
     print(len(fps_design.targets_unassigned),fps_design.targets_unassigned)
     print(len(fps_design.targets_collided),fps_design.targets_collided)
+
+    writeValidation(validation_path, f"Unassigned targets: {len(fps_design.targets_unassigned)}. Collided targets: {len(fps_design.targets_collided)}")
 
     print(f"Finished designs for {field_id} at {racen:.5f} {deccen:+.5f} in {time.time()-start:.1f}sec ({fitsoutfname})")
     return fitsoutfname
 
 
-def create_field(racen, deccen, targtab,
+def create_field(racen, deccen,
                  field_id=999999,
                  cacheDir=None,
                  observatory=None,
                  cadence="bright_1x1",
                  design_mode=None,
                  cartons=[],
-                 cache=False):
+                 cache=False,
+                 clobber=False):
     """
     Create a field from scratch given cartons and field center.
 
@@ -228,8 +263,6 @@ def create_field(racen, deccen, targtab,
         Right ascension of the field center in degrees.
     deccen : float
         Declination of the field center in degrees.
-    targtab : numpy structured array
-        Array of targets to assign.
     field_id : int, optional
         Identifier for the field. Default is 999999.
     cacheDir : str, optional
@@ -244,6 +277,8 @@ def create_field(racen, deccen, targtab,
         List of cartons to query. Each carton should be a dictionary with keys 'carton' and 'plan'.
     cache : bool, optional
         Whether to cache the results to disk. Default is False.
+    clobber : bool, optional
+        Whether to overwrite existing cached target file. Default is False.
     
     Returns
     -------
@@ -253,7 +288,7 @@ def create_field(racen, deccen, targtab,
 
     targtab = query_field(racen, deccen, field_id=field_id, 
                           cartons=cartons, cache=cache, cacheDir=cacheDir, 
-                          observatory=observatory)
+                          observatory=observatory, clobber=clobber)
 
     # priorities, counts = np.unique(targtab['priority'], return_counts=True)
     # for pri, cnt in zip(priorities, counts):
@@ -267,7 +302,7 @@ def create_field(racen, deccen, targtab,
                  design_mode=design_mode)
 
 
-def fields_from_file(input_yaml):
+def fields_from_file(input_yaml, clobber=False):
     """
     Create fields from a YAML input file.
 
@@ -275,6 +310,8 @@ def fields_from_file(input_yaml):
     ----------
     input_yaml : str
         Path to the input YAML file containing field definitions.
+    clobber : bool, optional
+        Whether to overwrite existing cached target files. Default is False.
 
     Returns
     -------
@@ -301,11 +338,55 @@ def fields_from_file(input_yaml):
 
         print(f"Creating field {field_id} at RA={racen}, Dec={deccen} from file {input_yaml}")
 
-        create_field(racen, deccen, targtab=None,
+        create_field(racen, deccen,
                      field_id=field_id,
                      cacheDir=cacheDir,
                      observatory=observatory,
                      cadence=cadence,
                      design_mode=design_mode,
                      cartons=cartons,
-                     cache=cache)
+                     cache=cache,
+                     clobber=clobber)
+
+
+def one_field_from_file(input_yaml, clobber=False):
+    """
+    Create a field from a YAML input file.
+
+    Parameters
+    ----------
+    input_yaml : str
+        Path to the input YAML file containing field definition.
+    clobber : bool, optional
+        Whether to overwrite existing cached target file. Default is False.
+
+    Returns
+    -------
+    None
+    """
+
+    with open(input_yaml, 'r') as f:
+        field = yaml.safe_load(f)
+
+    cacheDir = field.get('cacheDir', None)
+    cache = field.get('cache', False)
+    cartons = field.get('cartons', [])
+    observatory = field.get('observatory', None)
+
+    racen = field['racen']
+    deccen = field['deccen']
+    field_id = field.get('field_id', 999999)
+    cadence = field.get('cadence', "bright_1x1")
+    design_mode = field.get('design_mode', None)
+
+    print(f"Creating field {field_id} at RA={racen}, Dec={deccen} from file {input_yaml}")
+
+    create_field(racen, deccen,
+                 field_id=field_id,
+                 cacheDir=cacheDir,
+                 observatory=observatory,
+                 cadence=cadence,
+                 design_mode=design_mode,
+                 cartons=cartons,
+                 cache=cache,
+                 clobber=clobber)
