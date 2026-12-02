@@ -141,7 +141,7 @@ def read_cadences(plan=None, observatory=None, unpickle=False,
 
     stage only matters if set to 'Final', in which 
     case the final set of cadences is read
-"""
+    """
     cadences_file = sdss_path.full('rsCadences', plan=plan,
                                    observatory=observatory)
     if(stage.capitalize() == 'Final'):
@@ -195,7 +195,7 @@ def read_field(plan=None, observatory=None, fieldid=None,
 
     field : Field object
         field object read in
-"""
+    """
     untrim_cadence_version = None
 
     rsParams = params.RobostrategyParams(plan=plan)
@@ -271,7 +271,7 @@ def read_bright_stars(fits=None, include_extname=False):
     ndarray.
 
     If no_extname is set, then the keys are (design_mode, fiberType)
-"""
+    """
     bsDict = collections.OrderedDict()
     nbs = 0
     while('bs{n}'.format(n=nbs) in fits.hdu_map):
@@ -304,7 +304,7 @@ def write_bright_stars(filename=None, bright_stars=None, clobber=False):
     
     clobber : bool
         whether to clobber file or add HDU
-"""
+    """
     nbs = 0
     doclobber = clobber
     for design_mode, fiberType in bright_stars.keys():
@@ -389,7 +389,7 @@ class AssignmentStatus(object):
     does not check (and cannot check) whether a given robotID can 
     reach a given rsid. So using it properly relies on Field only
     creating an AssignmentStatus in appropriate cases.
-"""
+    """
     def __init__(self, rsid=None, robotID=None, iexps=None):
         if(rsid is not None):
             self.rsid = np.int64(rsid)
@@ -731,7 +731,7 @@ class Field(object):
     dummy cadences are used to identify target cadences that are just
     strings of unrelated exposures.
 
-"""
+    """
     def __init__(self, filename=None, racen=None, deccen=None, pa=0.,
                  observatory='apo', field_cadence='none', collisionBuffer=None,
                  fieldid=1, allgrids=True, noapogee=False, nocalib=False, nocollide=False,
@@ -881,7 +881,7 @@ class Field(object):
         -----
 
         r_exclude is the radius of the exclusion zone for each star
-"""
+        """
         bright = 'bright' in design_mode
         if(bright):
             lunation = 'bright'
@@ -992,7 +992,7 @@ class Field(object):
         The SkyCoord version of the coordinates and the maximum r_exclude
         are stored in the bright_stars_coords and bright_stars_rmax
         dictionaries.
-"""
+        """
         if(((design_mode, fiberType) in self.bright_stars.keys()) &
            (reset is False)):
             if(self.verbose):
@@ -1056,7 +1056,7 @@ class Field(object):
         are assigned a specific robot. Once a specific robotID is under
         consideration, the other fiber on the robot needs to be checked
         too (with _bright_allowed_robot).
-"""
+        """
         bright_allowed = np.ones(len(targets), dtype=bool)
         target_coords = astropy.coordinates.SkyCoord(assignments['fiber_ra'],
                                                      assignments['fiber_dec'],
@@ -1252,7 +1252,7 @@ class Field(object):
         an rsFieldTargets file (i.e. the input files to assignment)
         or an rsFieldAssignments file (i.e. the output files from
         assignment).
-"""
+        """
         f = fitsio.FITS(filename)
         hdr = f[0].read_header()
         if('FIELDID' in hdr):
@@ -1440,7 +1440,7 @@ class Field(object):
         -----
 
         Uses unassign() to unassign every target.
-"""
+        """
         if(self.assignments is not None):
             iassigned = np.where(self.assignments['assigned'])[0]
             self.assignments['expflag'] = 0
@@ -1463,7 +1463,7 @@ class Field(object):
 
         Used in rs_assign to avoid having to read in the same field
         over and over when testing multiple cadences.
-"""
+        """
         if(self.verbose):
             print("fieldid {fid}: Clearing field cadence".format(fid=self.fieldid), flush=True)
         if(self.assignments is not None):
@@ -1516,7 +1516,7 @@ class Field(object):
         Sets all robots to home position.
 
         When first called, sets robotHasApogee attribute.
-"""
+        """
         if(self.observatory == 'apo'):
             rg = kaiju.robotGrid.RobotGridAPO(stepSize=0.10)
         if(self.observatory == 'lco'):
@@ -1569,7 +1569,7 @@ class Field(object):
 
         You can reset the field cadence, but first you must call
         clear_field_cadence(). Obviously this deletes all the assignments.
-"""
+        """
         if(self.allgrids):
             if(len(self.robotgrids) > 0):
                 print("Cannot reset field_cadence")
@@ -1752,7 +1752,7 @@ class Field(object):
 
         If design_status is none, sets all status to default; designid=-1
         and status='not started'
-"""
+        """
         if(design_status is None):
             if(self.field_cadence is not None):
                 self.design_status = np.zeros(self.field_cadence.nexp_total,
@@ -1800,7 +1800,7 @@ class Field(object):
         In that case sets design_status to an array with nexp_total elements
         with designid=-1 and status='not started' for incomplete designs
         and status='done' for done ones, and assigning the lowest designid.
-"""
+        """
         if(status_field is None):
             self.set_design_status(design_status=None)
             return
@@ -1864,7 +1864,7 @@ class Field(object):
 
         flagname : str
             name of flag to set
-"""
+        """
         indxs = np.array([self.rsid2indx[r] for r in self._arrayify(rsid)], dtype=int)
         self.assignments['rsflags'][indxs] = (self.assignments['rsflags'][indxs] | self.flagdict[flagname])
         return
@@ -1886,7 +1886,7 @@ class Field(object):
 
         setornot : ndarray of bool
             True if flag is set, flag otherwise
-"""
+        """
         indxs = np.array([self.rsid2indx[r] for r in self._arrayify(rsid)], dtype=int)
         setornot = ((self.assignments['rsflags'][indxs] & self.flagdict[flagname]) != 0)
         return(setornot)
@@ -1905,7 +1905,7 @@ class Field(object):
 
         flagnames : list
             strings corresponding to each set bit
-"""
+        """
         flagnames = []
         for fn in self.flagdict:
             if(flagval & self.flagdict[fn]):
@@ -1926,7 +1926,7 @@ class Field(object):
 
         flagname : str
             name of flag to set
-"""
+        """
         indxs = np.array([self.rsid2indx[r] for r in self._arrayify(rsid)], dtype=int)
         self.assignments['expflag'][indxs, iexp] = (self.assignments['expflag'][indxs, iexp] | self.expflagdict[flagname])
         return
@@ -1951,7 +1951,7 @@ class Field(object):
 
         setornot : ndarray of bool
             True if flag is set, flag otherwise
-"""
+        """
         indx = self.rsid2indx[rsid]
         setornot = ((self.assignments['expflag'][indx, iexp] & self.expflagdict[flagname]) != 0)
         return(setornot)
@@ -1970,7 +1970,7 @@ class Field(object):
 
         flagnames : list
             strings corresponding to each set bit
-"""
+        """
         flagnames = []
         for fn in self.expflagdict:
             if(flagval & self.expflagdict[fn]):
@@ -2014,7 +2014,7 @@ class Field(object):
         Carefully offsets in the local directions of ra, dec based on
         the local tangent plane (i.e. does not just scale delta_ra by
         1/cos(dec))
-"""
+        """
         deg2rad = np.pi / 180.
         arcsec2rad = np.pi / 180. / 3600.
         x = np.cos(dec * deg2rad) * np.cos(ra * deg2rad)
@@ -2088,7 +2088,7 @@ class Field(object):
 
         offset_valid : ndarray of bool
             whether offset is valid
-"""
+        """
         if('bright' in design_mode):
             lunation = 'bright'
             skybrightness = 1.0
@@ -2176,7 +2176,7 @@ class Field(object):
 
         Z is just returned as a constant value (equal to 
         coordio.defaults.POSITIONER_HEIGHT).
-"""
+        """
         if(isinstance(fiberType, str)):
             wavename = fiberType.capitalize()
         else:
@@ -2232,7 +2232,7 @@ class Field(object):
 
         dec : ndarray of np.float64
             declinations in J2000 deg
-"""
+        """
         if(isinstance(fiberType, str)):
             wavename = fiberType.capitalize()
         else:
@@ -2260,7 +2260,7 @@ class Field(object):
         -----
 
         Just reads extension 1. Then calls targets_fromarray()
-"""
+        """
         t = fitsio.read(filename, ext=1)
         self.targets_fromarray(t)
         return
@@ -2282,7 +2282,7 @@ class Field(object):
 
         allowed : ndarray of bool
             For each target, True if magnitude limits allow, False otherwise
-"""
+        """
         fiberTypes = ['BOSS', 'APOGEE']
         categories = ['science', 'standard']
         target_category = np.array([x.split('_')[0]
@@ -2327,7 +2327,7 @@ class Field(object):
 
         robotgrid : RobotGrid object
             robot grid to assign to
-"""
+        """
         for indx, target in enumerate(targets):
             if(target['fiberType'] == 'APOGEE'):
                 fiberType = kaiju.cKaiju.ApogeeFiber
@@ -2375,7 +2375,7 @@ class Field(object):
           offset_allowed (is it allowed because of its offset)
           allowed
           incadence
-"""
+        """
         if(targets is None):
             return(None)
 
@@ -2569,7 +2569,7 @@ class Field(object):
 
         assignment_array : ndarray
             if not None, array with assignment information (default None)
-"""
+        """
         # Read in
         targets = np.zeros(len(target_array), dtype=targets_dtype)
         for n in targets.dtype.names:
@@ -2773,7 +2773,7 @@ class Field(object):
          * DESMODE : if it exists, has the definitions of design modes
          * BS# : bright stars for neighbor checks (with DESMODE & FIBERTY specified in header)
          * ROBOTS - targets assigned for each robot
-"""
+        """
         hdr = robostrategy.header.rsheader()
         hdr.append({'name':'FIELDID',
                     'value':self.fieldid,
@@ -2987,7 +2987,7 @@ class Field(object):
 
         Either indx can be an array or iexps can be an array,
         but not both. rsid cannot be an array.
-"""
+        """
         if(iexps is None):
             iexps = np.arange(self.field_cadence.nexp_total, dtype=np.int32)
         if(indx is None):
@@ -3030,7 +3030,7 @@ class Field(object):
          * assignable - is this robotID assignable to this rsid
          * collided - would this assignment cause a collision
          * bright_neighbor_allowed - is it allowed from a bright neighbor POV?
-"""
+        """
         if(isspare is None):
             isspare = np.zeros(len(status.iexps), dtype=bool)
         robotindx = self.robotID2indx[status.robotID]
@@ -3130,7 +3130,7 @@ class Field(object):
 
         rsids : ndarray of np.int64
             equivalent rsids
-"""
+        """
         ekey = (target['catalogid'], target['fiberType'],
                 target['lambda_eff'], target['delta_ra'],
                 target['delta_dec'])
@@ -3167,7 +3167,7 @@ class Field(object):
         store collided object in spare_colliders.
 
         Updates assignable attribute (setting to False for collisions).
-"""
+        """
         i = status.expindx[iexp]
 
         # not relevant if there is no rsid
@@ -3303,7 +3303,7 @@ class Field(object):
 
         reset_count : bool
             reset exposure count parameter? (default True)
-"""
+        """
         i = status.expindx[iexp]
         if(status.assignable[i] is False):
             return
@@ -3369,7 +3369,7 @@ class Field(object):
         target AND it is not assigned to a "spare" calibration
         target. A spare calibration target is one for which there are
         more than enough calibration targets of that type already.
-"""
+        """
         iexpst = self.field_cadence.epoch_indx[epoch]
         iexpnd = self.field_cadence.epoch_indx[epoch + 1]
         iexps = np.arange(iexpst, iexpnd, dtype=np.int32)
@@ -3438,7 +3438,7 @@ class Field(object):
              f.unassign_assignable(status=status, iexp=iexp)
              f.assign_robot_exposure(robotID=robotID, rsid=rsid, iexp=iexp)
 
-"""
+        """
         iexps = np.arange(self.field_cadence.nexp_total, dtype=np.int32)
         status = AssignmentStatus(rsid=rsid, robotID=robotID,
                                   iexps=iexps)
@@ -3446,8 +3446,7 @@ class Field(object):
         return(status)
 
     def _is_spare(self, rsid=None, iexps=None):
-        """Is this rsid a spare calibration in these exposures?
-"""
+        """Is this rsid a spare calibration in these exposures?"""
         if(iexps is None):
             iexps = np.arange(self.field_cadence.nexp_total, dtype=np.int32)
         return(self._has_spare_calib[self._calibration_index[self.rsid2indx[rsid] + 1], iexps] > 0)
@@ -3492,7 +3491,7 @@ class Field(object):
 
         success : bool
             True if successful, False otherwise
-"""
+        """
         # Only try to assign if you can. You should count on it being
         # assignable if any exposure in the epoch can be observed.
         iexpst = self.field_cadence.epoch_indx[epoch]
@@ -3561,7 +3560,7 @@ class Field(object):
 
         Sets attribute _competing_targets to an array with number of competing targets.
 
-"""
+        """
         self._competing_targets = np.zeros(len(self.mastergrid.robotDict), dtype=np.int32)
         for rsid in rsids:
             robotIDs = self.masterTargetDict[rsid].validRobotIDs
@@ -3611,7 +3610,7 @@ class Field(object):
 
         success : bool
             True if successful, False otherwise
-"""
+        """
         itarget = self.rsid2indx[rsid]
         robotindx = self.robotID2indx[robotID]
 
@@ -3718,7 +3717,7 @@ class Field(object):
 
         success : ndarray of bool
             for each exposure, True if successful, False otherwise
-"""
+        """
         validRobotIDs = self.masterTargetDict[rsid].validRobotIDs
         validRobotIDs = np.array(validRobotIDs, dtype=np.int32)
         validRobotIndxs = np.array([self.robotID2indx[x]
@@ -3771,7 +3770,7 @@ class Field(object):
 
         Sets 'assigned' in assigments array if any exposure has robotID set
         in the assignments array.
-"""
+        """
         if(itarget is None):
             print("Must specify a target.")
         self.assignments['assigned'][itarget] = (self.assignments['robotID'][itarget, :] >= 0).sum() > 0
@@ -3809,7 +3808,7 @@ class Field(object):
 
         respect_fixed : bool
             if True, refuse to unassign a fixed exposure for a target (default False)
-"""
+        """
         itarget = self.rsid2indx[rsid]
         robotID = self.assignments['robotID'][itarget, iexp]
         category = self.targets['category'][itarget]
@@ -3897,7 +3896,7 @@ class Field(object):
 
         status : int
             0 if the target had been assigned and was successfully removed
-"""
+        """
         iexpst = self.field_cadence.epoch_indx[epoch]
         iexpnd = self.field_cadence.epoch_indx[epoch + 1]
         iexps = np.arange(iexpst, iexpnd)
@@ -3948,7 +3947,7 @@ class Field(object):
 
         respect_fixed : bool
             if True, refuse to unassign a fixed exposure for a target (default False)
-"""
+        """
         if(len(rsids) == 0):
             return
 
@@ -3996,7 +3995,7 @@ class Field(object):
 
         nexps_merged : ndarray of np.int32
             number of exposures in merged epochs
-"""
+        """
         epochs_merged, epochs_inverse = np.unique(epochs, return_inverse=True)
         nexps_merged = np.zeros(len(epochs_merged), dtype=np.int32)
         for i, nexp in zip(epochs_inverse, nexps):
@@ -4043,7 +4042,7 @@ class Field(object):
             'statuses' : list of list of AssignmentStatus
                 for each epoch, and each available robotID, status
                 regarding whether each exposure is "free"
-"""
+        """
         if(epochs is None):
             epochs = np.arange(self.field_cadence.nepochs, dtype=np.int32)
         if(nexps is None):
@@ -4151,7 +4150,7 @@ class Field(object):
 
         success : bool
             True if successful, False otherwise
-"""
+        """
         if(self.methods['assign_epochs'] == 'first'):
             first = True
         else:
@@ -4234,7 +4233,7 @@ class Field(object):
 
         success : bool
             True if successful, False otherwise
-"""
+        """
         indx = self.rsid2indx[rsid]
         target_cadence = self.targets['cadence'][indx]
 
@@ -4328,7 +4327,7 @@ class Field(object):
         If 'science' is True, this operation is performed only
         among science targets and assignments['scienceRobotID']
         is set instead.
-"""
+        """
         if(rsids is None):
             rsids = self.targets['rsid']
 
@@ -4421,7 +4420,7 @@ class Field(object):
         If 'science' is True, this operation is performed only
         among science targets and the attribute _scienceSatisfied 
         is set instead.
-"""
+        """
         if(science):
             robotidname = 'scienceRobotID'
             satisfiedname = 'science_satisfied'
@@ -4491,7 +4490,7 @@ class Field(object):
         Only set reset_equiv=False if you have already just run
         _set_equiv() for these rsids (or all of them). Doing so 
         will save doing that twice.
-"""
+        """
         if(reset_equiv):
             self._set_equiv(rsids=rsids)
 
@@ -4542,7 +4541,7 @@ class Field(object):
         -----
 
         Performs assigment in order rsids are given.
-"""
+        """
         success = np.zeros(len(rsids), dtype=bool)
         for i, rsid in enumerate(rsids):
             # Perform the assignment
@@ -4611,7 +4610,7 @@ class Field(object):
         _assign_one_by_one() is the slowest method, whereas a bunch of
         shortcuts are possible if the exposures don't need a
         particular cadence.
-"""
+        """
         success = np.zeros(len(rsids), dtype=bool)
         indxs = np.array([self.rsid2indx[r] for r in rsids], dtype=np.int32)
 
@@ -4782,7 +4781,7 @@ class Field(object):
         calibration targets, because those might get bumped if they are
         spare. Not to worry, the science observations will count toward
         the standard count in the end.
-"""
+        """
         rsids = self.targets['rsid'][indxs]
         iexps = np.arange(self.field_cadence.nexp_total, dtype=np.int32)
 
@@ -4864,7 +4863,7 @@ class Field(object):
         calibration targets, because those might get bumped if they are
         spare. Not to worry, the science observations will count toward
         the standard count in the end.
-"""
+        """
         rsids = self.targets['rsid'][indxs]
         iexpsall = np.arange(self.field_cadence.nexp_total, dtype=np.int32)
 
@@ -4965,7 +4964,7 @@ class Field(object):
         calibration targets, because those might get bumped if they are
         spare. Not to worry, the science observations will count toward
         the standard count in the end.
-"""
+        """
         rsids = self.targets['rsid'][indxs]
         ok, epochs_list = clist.cadence_consistency('_field_dark_single_1x1', self.field_cadence.name)
         iexpsall = np.array([self.field_cadence.epoch_indx[x[0]] +
@@ -5084,7 +5083,7 @@ class Field(object):
         Will only assign targets "allowed" in the exposure;
         "force" will not override this.
 
-"""
+        """
         rsids = self.targets['rsid']
 
         # This don't work with offset
@@ -5236,7 +5235,7 @@ class Field(object):
         -----
 
         Assigns only the ones matching the field cadence
-"""
+        """
         all_rsids = self.targets['rsid']
 
         # Weeds out science targets not in field cadence or list
@@ -5307,7 +5306,7 @@ class Field(object):
 
         This is usually not used, since calibrations are assigned
         in the assign_science_and_calibrations() method.
-"""
+        """
         if(self.nocalib):
             return
 
@@ -5352,7 +5351,7 @@ class Field(object):
 
         It uses the first exposure, unless it is marked as locked, in which case it 
         uses the earliest not locked.
-"""
+        """
         zones = np.arange(robostrategy.standards.nzone, dtype=int)
 
         if(self.nocalib):
@@ -5438,7 +5437,7 @@ class Field(object):
 
         stage : str
             assignment stage (default 'srd')
-"""
+        """
 
         if(self.nocalib):
             return
@@ -5504,7 +5503,7 @@ class Field(object):
 
         This is usually used for stages after SRD, since it does not
         assign calibrations.
-"""
+        """
         self.set_stage(stage=stage)
 
         stage_select = stage
@@ -5561,7 +5560,7 @@ class Field(object):
         and with 'stage' set to selected value
 
         It assumes that there is just one cadence.
-"""
+        """
         self.set_stage(stage=stage)
 
         stage_select = stage
@@ -5646,7 +5645,7 @@ class Field(object):
         -----
         
         Assumes nothing else is assigned
-"""
+        """
         if(ok is None):
             ok = True
 
@@ -5693,7 +5692,7 @@ class Field(object):
 
         Does not try to assign any targets for which
         coordinated_targets[rsid] is True.
-"""
+        """
         self.set_stage(stage=stage)
 
         stage_select = stage
@@ -6081,7 +6080,7 @@ class Field(object):
         coordinated_targets[rsid] is True.
 
         Normally not called.
-"""
+        """
 
         # Deal with any targets duplicated
         self.target_duplicated[:] = 0
@@ -6118,7 +6117,7 @@ class Field(object):
 
         preferredRobotID : np.int32 or None
             preferred robotID or None
-"""
+        """
         if(self.preferred_robotids is None):
             return(None)
         iexps = (self.field_cadence.epoch_indx[epoch] +
@@ -6149,7 +6148,7 @@ class Field(object):
 
         preferred : ndarray of bool
             whether each input robotID is a preferred one
-"""
+        """
         if(self.preferred_robotids is None):
             return(np.zeros(len(robotIDs), dtype=bool))
         itarget = self.rsid2indx[rsid]
@@ -6188,7 +6187,7 @@ class Field(object):
 
         Although the preferred robotID is set as a function of 
         exposure, it gets used as a function of epoch.
-"""
+        """
         if(len(rsids) == 0):
             return
 
@@ -6236,7 +6235,7 @@ class Field(object):
 
         For other exposures, it will set a preferred robot for each 
         previously observed target.
-"""
+        """
         anydone = (observed_status['status'] > 0).any()
         print(anydone, flush=True)
         if(anydone == False):
@@ -6317,8 +6316,8 @@ class Field(object):
                 if(infield_and_done.max() > 0):
                     if(self.design_status['status'][ialloc] != 'done'):
                         raise ValueError("""fieldid {fid}: Assignments marked done for exposure {e}, which is not done!
-   {f}
-""".format(fid=self.fieldid, f=self.design_status, e=original_iexp))
+                {f}
+                """.format(fid=self.fieldid, f=self.design_status, e=original_iexp))
 
                 self.assign_done_exposure(iexp=ialloc, rsids=rsids[infield_and_done],
                                           holeIDs=observed_status['holeid'][iobs[infield_and_done]],
@@ -6505,7 +6504,7 @@ class Field(object):
         this override is necessary to reinstate an exposure to a target which
         was observed but not declared done, it should never happen that the 
         robot is already assigned, It spews a warning if this state is reached.
-"""
+        """
         holeID2robotID = dict()
         for robotID in self.mastergrid.robotDict:
             holeID = self.mastergrid.robotDict[robotID].holeID 
@@ -6694,7 +6693,7 @@ class Field(object):
            complete_calibrations()
            decollide_unassigned()
 
-"""
+        """
         self.set_stage(stage="complete")
         self.complete_epochs_assigned()
         self.complete_assigned()
@@ -6716,7 +6715,7 @@ class Field(object):
 
         results_data : dict
             dictionary of results
-"""
+        """
         results = dict()
         results['field_cadence'] = self.field_cadence.name
         results['nepochs'] = self.field_cadence.nepochs
@@ -6858,7 +6857,7 @@ Carton completion:
         robotIDs for the same objects
 
         Checks if exposure is wrong skybrightness for target
-"""
+        """
         nwarnings = 0
 
         for epoch in np.arange(self.field_cadence.nepochs, dtype=int):
@@ -6909,7 +6908,7 @@ Carton completion:
         and the number of actually assigned calibration targets.
 
         Checks that there are no collisions.
-"""
+        """
         nproblems = 0
 
         if(not self.allgrids):
@@ -7080,7 +7079,7 @@ Carton completion:
         Checks that assigned targets got the right number and type of epochs.
 
         Not tested recently.
-"""
+        """
         nproblems = 0
         for indx, target in enumerate(self.targets):
             target_cadence = clist.cadences[target['cadence']]
@@ -7156,7 +7155,7 @@ Carton completion:
 
         Counts only exposures that are not locked; i.e. does not include
         old observations.
-"""
+        """
         hasApogee = np.array([self.mastergrid.robotDict[self.robotIDs[x]].hasApogee
                               for x in range(500)], dtype=bool)
 
@@ -7236,7 +7235,7 @@ Carton completion:
 
         ax : Axes object
             matplotlib Axes object to plot on
-"""
+        """
         alphaPoint = robot.betaCollisionSegment[0]
         betaPoint = robot.betaCollisionSegment[1]
         alphaX = alphaPoint[0]
@@ -7264,7 +7263,7 @@ Carton completion:
 
         catalogid : bool
             if True, plot to catalogid for each target (default False)
-"""
+        """
         if(not self.allgrids):
             print("Cannot plot if allgrids is False")
             return

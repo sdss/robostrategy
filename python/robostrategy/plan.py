@@ -216,6 +216,7 @@ def assign_field(racen, deccen, targtab,
     # f.assign()
     f.assign_science_and_calibs()
     print(f"Took {time.time()-start2:.1f}s")
+    print("validation concerns: ", f.validate())
     print(f.assess())
     print(f"Done with RS, writing to {fitsoutfname}")
     f.tofits(filename=fitsoutfname)
