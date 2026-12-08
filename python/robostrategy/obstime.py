@@ -77,7 +77,7 @@ class ObsTime(object):
             except coordio.exceptions.CoordIOError as e:
                 outstr = "{e} (tried date {d})".format(e=e, d=date)
                 raise coordio.exceptions.CoordIOError(outstr)
-            self.transit_lst[n] = south.ra
+            self.transit_lst[n] = south.ra[0]
             self.midnight.append(midnight)
 
         return
@@ -103,6 +103,6 @@ class ObsTime(object):
 
         At 0/360 boundary picks the closest night to that boundary.
         This should be a very minor effect (few minutes).
-"""
+        """
         imin = np.abs(self.transit_lst - lst).argmin()
         return(self.midnight[imin])

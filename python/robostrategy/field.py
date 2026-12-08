@@ -62,7 +62,7 @@ targets_dtype = targets_dtype + [('x', np.float64),
 
 design_status_dtype = np.dtype([('fieldid', np.int32),
                                 ('designid', np.int32),
-                                ('status', np.compat.unicode, 20)])
+                                ('status', np.str_, 20)])
 
 # Dictionary defining meaning of flags
 _flagdict = {'STAGE_IS_NONE':1,
@@ -1635,7 +1635,7 @@ class Field(object):
                                                 (self.field_cadence.nexp_total,)),
                                                ('field_skybrightness', np.float32,
                                                 (self.field_cadence.nexp_total,)),
-                                               ('fiberType', np.unicode_, 10),
+                                               ('fiberType', np.str_, 10),
                                                ('rsflags', np.int32),
                                                ('expflag', np.int32,
                                                 (self.field_cadence.nexp_total,))])

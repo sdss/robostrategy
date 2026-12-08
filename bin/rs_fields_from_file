@@ -4,7 +4,7 @@ import argparse
 from robostrategy.plan import fields_from_file, one_field_from_file
 
 from sdssdb.peewee.sdss5db import database
-database.set_profile('as5')
+database.set_profile('operations')
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Create fields from a YAML input file.")

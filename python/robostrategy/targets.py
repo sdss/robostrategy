@@ -2,14 +2,14 @@ import os
 import numpy as np
 from peewee import JOIN, fn
 import astropy.io.ascii
-import sdssdb.peewee.sdss5db.targetdb_as5 as targetdb
+import sdssdb.peewee.sdss6db.targetdb as targetdb
 # import sdssdb.peewee.sdss5db.catalogdb as catalogdb
 
 # won't work on the mountain, don't forget a utah solution
 # from sdssdb.peewee.sdss5db import database
 # database.set_profile('operations')
 
-target_dtype = [('stage', np.unicode_, 6),
+target_dtype = [('stage', np.str_, 6),
                 ('rsid', np.int64), # set equal to carton_to_target_pk
                 ('carton_to_target_pk', np.int64), # from carton_to_target
                 ('priority', np.int32),
@@ -26,17 +26,16 @@ target_dtype = [('stage', np.unicode_, 6),
                 ('parallax', np.float32),
                 ('catalogid', np.int64),
                 # ('catalogdb_plan', str, 12),
-                ('target_pk', np.int64),
                 ('magnitude', np.float32, 10), # from magnitude
-                ('carton', np.unicode_, 60), # from carton
+                ('carton', np.str_, 60), # from carton
                 ('carton_pk', np.int32),
-                ('program', np.unicode_, 15), 
-                ('mapper', np.unicode_, 3), # from mapper
-                ('category', np.unicode_, 15), # from category
-                ('cadence', np.unicode_, 60), # from cadence
-                ('fiberType', np.unicode_, 6),  # from instrument
-                ('plan', np.unicode_, 8),  # from version
-                ('tag', np.unicode_, 8)]
+                ('program', np.str_, 15), 
+                ('explorer', np.str_, 3), # from explorer
+                ('category', np.str_, 15), # from category
+                ('cadence', np.str_, 60), # from cadence
+                ('fiberType', np.str_, 6),  # from instrument
+                ('plan', np.str_, 8),  # from version
+                ('tag', np.str_, 8)]
 
 
 def read_cartons(version=None, filename=None):
@@ -116,7 +115,7 @@ def get_targets(carton=None, version=None, justcount=False, c2c=None, racen=None
                                                           v=version))
 
     # First look at all targets in this carton/version
-    ntall = (targetdb.Target.select(targetdb.Target.pk)
+    ntall = (targetdb.Target.select(targetdb.Target.catalogid)
              .join(targetdb.CartonToTarget)
              .join(targetdb.Carton)
              .join(targetdb.Version)
@@ -132,7 +131,7 @@ def get_targets(carton=None, version=None, justcount=False, c2c=None, racen=None
         return(ntall)
 
     # Now look at those with a cadence, instrument, and magnitude not null
-    nt = (targetdb.Target.select(targetdb.Target.pk)
+    nt = (targetdb.Target.select(targetdb.Target.catalogid)
           .join(targetdb.CartonToTarget)
           .join(targetdb.Instrument, JOIN.LEFT_OUTER).switch(targetdb.CartonToTarget)
           .join(targetdb.Cadence, JOIN.LEFT_OUTER).switch(targetdb.CartonToTarget)
@@ -161,7 +160,6 @@ def get_targets(carton=None, version=None, justcount=False, c2c=None, racen=None
                                      targetdb.Target.pmdec,
                                      targetdb.Target.epoch,
                                      targetdb.Target.parallax,
-                                     targetdb.Target.pk.alias('target_pk'),
                                      targetdb.Target.catalogid,
                                      targetdb.CartonToTarget.pk.alias('carton_to_target_pk'),
                                      targetdb.CartonToTarget.priority,
@@ -173,9 +171,9 @@ def get_targets(carton=None, version=None, justcount=False, c2c=None, racen=None
                                      targetdb.Magnitude.g,
                                      targetdb.Magnitude.r,
                                      targetdb.Magnitude.i,
-                                     targetdb.Magnitude.bp,
+                                     targetdb.Magnitude.gaia_bp,
                                      targetdb.Magnitude.gaia_g,
-                                     targetdb.Magnitude.rp,
+                                     targetdb.Magnitude.gaia_rp,
                                      targetdb.Magnitude.h,
                                      targetdb.Magnitude.z,
                                      targetdb.Magnitude.j,
@@ -183,7 +181,7 @@ def get_targets(carton=None, version=None, justcount=False, c2c=None, racen=None
                                      targetdb.Carton.carton,
                                      targetdb.Carton.pk.alias('carton_pk'),
                                      targetdb.Carton.program,
-                                     targetdb.Mapper.label.alias('mapper'),
+                                     targetdb.Explorer.label.alias('explorer'),
                                      targetdb.Category.label.alias('category'),
                                      targetdb.Cadence.label_root.alias('cadence'),
                                      targetdb.Instrument.label.alias('fiberType'),
@@ -194,7 +192,7 @@ def get_targets(carton=None, version=None, justcount=False, c2c=None, racen=None
               .join(targetdb.Cadence, JOIN.LEFT_OUTER).switch(targetdb.CartonToTarget)
               .join(targetdb.Magnitude, JOIN.LEFT_OUTER).switch(targetdb.CartonToTarget)
               .join(targetdb.Carton)
-              .join(targetdb.Mapper, JOIN.LEFT_OUTER).switch(targetdb.Carton)
+              .join(targetdb.Explorer, JOIN.LEFT_OUTER).switch(targetdb.Carton)
               .join(targetdb.Version).switch(targetdb.Carton)
               .join(targetdb.Category).switch(targetdb.Target)
               .where((targetdb.Carton.carton == carton) &
@@ -207,14 +205,14 @@ def get_targets(carton=None, version=None, justcount=False, c2c=None, racen=None
 
         castn = dict()
         for n in tmp_targets.dtype.names:
-            castn[n] = np.cast[type(tmp_targets[n][0])]
+            castn[n] = type(tmp_targets[n][0])
 
         problems = []
         for indx, t in enumerate(ts):
             for n in tmp_targets.dtype.names:
                 if((n != 'rsid') & (n != 'stage') & (n != 'magnitude')):
                     if(t[n] is not None):
-                        tmp_targets[n][indx] = castn[n](t[n])
+                        tmp_targets[n][indx] = np.asarray(t[n], dtype=castn[n])
                     else:
                         if(n not in problems):
                             print("problem with {n}".format(n=n))
@@ -224,9 +222,9 @@ def get_targets(carton=None, version=None, justcount=False, c2c=None, racen=None
                     tmp_targets['magnitude'][indx, 1] = np.float32(t['r'])
                     tmp_targets['magnitude'][indx, 2] = np.float32(t['i'])
                     tmp_targets['magnitude'][indx, 3] = np.float32(t['z'])
-                    tmp_targets['magnitude'][indx, 4] = np.float32(t['bp'])
+                    tmp_targets['magnitude'][indx, 4] = np.float32(t['gaia_bp'])
                     tmp_targets['magnitude'][indx, 5] = np.float32(t['gaia_g'])
-                    tmp_targets['magnitude'][indx, 6] = np.float32(t['rp'])
+                    tmp_targets['magnitude'][indx, 6] = np.float32(t['gaia_rp'])
                     tmp_targets['magnitude'][indx, 7] = np.float32(t['j'])
                     tmp_targets['magnitude'][indx, 8] = np.float32(t['h'])
                     tmp_targets['magnitude'][indx, 9] = np.float32(t['k'])

@@ -1,6 +1,7 @@
 import glob
 import os
 import time
+from datetime import datetime
 
 from astropy.time import Time
 import fitsio
@@ -12,6 +13,7 @@ import roboscheduler.cadence
 import robostrategy.field as field
 from robostrategy.targets import get_targets, target_dtype
 
+from sdssdb.peewee.sdss6db import database as db
 
 def query_field(racen, deccen, field_id=999999, 
                 cartons=[], cache=False, cacheDir=None, 
@@ -189,16 +191,17 @@ def assign_field(racen, deccen, targtab,
     elif observatory.upper() == "LCO":
         position_angle = 270.
 
-    fiberType = np.zeros(len(targtab), dtype=(np.unicode_, 6))
+    fiberType = np.zeros(len(targtab), dtype=(np.str_, 6))
     fiberType[np.isin(targtab["lambda_eff"], [0., 5400.])] = "BOSS"
     fiberType[np.isin(targtab["lambda_eff"], [16000.])] = "APOGEE"
 
     targtab["fiberType"] = fiberType
 
     print("create field object...")
+    n = datetime.now()
     f = field.Field(racen=racen, deccen=deccen, pa=position_angle,
                     field_cadence=cadence, observatory=observatory.lower(),
-                    offset_min_skybrightness=0.0, observe_epoch="2026-07-01",
+                    offset_min_skybrightness=0.0, observe_epoch=n.strftime("%Y-%m-%d"),
                     verbose=True, veryverbose=False,
                     #bright_neighbors=False, reset_bright=True,
     )
@@ -287,9 +290,12 @@ def create_field(racen, deccen,
         Path to the output FITS file containing the assigned design.
     """
 
-    targtab = query_field(racen, deccen, field_id=field_id, 
-                          cartons=cartons, cache=cache, cacheDir=cacheDir, 
-                          observatory=observatory, clobber=clobber)
+    with db.atomic():
+        db.execute_sql("SET LOCAL enable_mergejoin = off")
+
+        targtab = query_field(racen, deccen, field_id=field_id, 
+                            cartons=cartons, cache=cache, cacheDir=cacheDir, 
+                            observatory=observatory, clobber=clobber)
 
     # priorities, counts = np.unique(targtab['priority'], return_counts=True)
     # for pri, cnt in zip(priorities, counts):
