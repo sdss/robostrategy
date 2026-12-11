@@ -1,7 +1,8 @@
+from datetime import datetime
 import glob
 import os
+import shutil
 import time
-from datetime import datetime
 
 from astropy.time import Time
 import fitsio
@@ -130,6 +131,82 @@ def writeValidation(path, result):
         print(result, file=log)
 
 
+def toggleFibers(cache_dir, field_id):
+    rsfile = os.path.join(cache_dir, f"field_{field_id}.fits")
+    outfile = os.path.join(cache_dir, f"field_{field_id}_toggled.fits")
+
+    # cadence for robostrategy cadencelist
+    rundir = os.path.dirname(cache_dir)
+    cadfiles = glob.glob(os.path.join(rundir, "cadence*fits"))
+    if len(cadfiles) > 0:
+        print(f"Using cadence file {cadfiles[0]}")
+        roboscheduler.cadence.CadenceList().fromfits(cadfiles[0])
+    else:
+        print("No cadence file found in {rundir}, using default test cadence".format(rundir=rundir))
+        test_cads = os.getenv("ROBOSTRATEGY_DATA") + "/test_cadences.fits"
+        roboscheduler.cadence.CadenceList().fromfits(test_cads)
+
+    targs = fitsio.read(rsfile)
+    assn = fitsio.read(rsfile, ext=2)
+
+    switch = np.where((targs["category"] == "science") & (targs["fiberType"] == "APOGEE") & (assn["robotID"] > 0))
+
+    # Ignorining equivrobotid, sciencerobotid as mugatu doesn't use them.
+    # RS only uses them for accounting, I think. 
+
+    collided = []
+    passing = False
+    while not passing:
+        shutil.copyfile(rsfile, outfile)
+        with fitsio.FITS(outfile, mode='rw') as fits:
+            # Read existing image data from extension 1
+            dat = fits[2].read()
+
+            for i in switch[0]:
+                if assn["robotID"][i] in collided:
+                    continue
+                old = targs["carton"][i]
+                oid = targs["catalogid"][i]
+                use = np.where((targs["catalogid"] == oid) & (targs["carton"] == old.replace("apogee", "boss")))
+                assert len(use) == 1, f"Could not find unique replacement for {oid} {old}"
+
+                dat["robotID"][i] = -1
+                dat["holeID"][i] = -1
+                dat["assigned"][i] = 0
+
+                dat["robotID"][use] = assn["robotID"][i]
+                # print(f"Switching robotID for {oid}: {dat['robotID'][use]}", assn["robotID"][i])
+                dat["holeID"][use] = assn["holeID"][i]
+                dat["assigned"][use] = 0
+
+            # Overwrite the image data in extension 1
+            fits[2].write(dat)
+
+        f = fitsio.FITS(outfile)
+        hdr = f[0].read_header()
+
+        racen = np.float64(hdr['RACEN'])
+        deccen = np.float64(hdr['DECCEN'])
+        pa = np.float32(hdr['PA'])
+        observatory = hdr['OBS']
+        n = datetime.now()
+        f = field.Field(racen=racen, deccen=deccen, pa=pa,
+                        observatory=observatory.lower(), observe_epoch=n.strftime("%Y-%m-%d"),)
+
+        f.fromfits(outfile)
+        # print("validation errors: ", f.validate())
+
+        collided = []
+
+        for iexp, rg in enumerate(f.robotgrids):
+            for robotID in rg.robotDict:
+                if(rg.isCollided(robotID)):
+                    print("collided ", robotID)
+                    collided.append(robotID)
+        if len(collided) == 0:
+            passing = True
+
+
 def assign_field(racen, deccen, targtab,
                  field_id=999999,
                  cacheDir=None,
@@ -199,7 +276,7 @@ def assign_field(racen, deccen, targtab,
 
     print("create field object...")
     n = datetime.now()
-    f = field.Field(racen=racen, deccen=deccen, pa=position_angle,
+    f = field.Field(racen=racen, deccen=deccen, pa=position_angle, fieldid=field_id,
                     field_cadence=cadence, observatory=observatory.lower(),
                     offset_min_skybrightness=0.0, observe_epoch=n.strftime("%Y-%m-%d"),
                     verbose=True, veryverbose=False,
@@ -238,12 +315,12 @@ def assign_field(racen, deccen, targtab,
     try:
         fps_design.validate_design()
     except Exception as e:
-        writeValidation(validation_path, f"Validation failed, \n {e}")
+        writeValidation(validation_path, f"{field_id}:Validation failed, \n {e}")
         return fitsoutfname
     print(len(fps_design.targets_unassigned),fps_design.targets_unassigned)
     print(len(fps_design.targets_collided),fps_design.targets_collided)
 
-    writeValidation(validation_path, f"Unassigned targets: {len(fps_design.targets_unassigned)}. Collided targets: {len(fps_design.targets_collided)}")
+    writeValidation(validation_path, f"{field_id}: Unassigned targets: {len(fps_design.targets_unassigned)}. Collided targets: {len(fps_design.targets_collided)}")
 
     print(f"Finished designs for {field_id} at {racen:.5f} {deccen:+.5f} in {time.time()-start:.1f}sec ({fitsoutfname})")
     return fitsoutfname
@@ -257,7 +334,8 @@ def create_field(racen, deccen,
                  design_mode=None,
                  cartons=[],
                  cache=False,
-                 clobber=False):
+                 clobber=False,
+                 toggle_fibers=False):
     """
     Create a field from scratch given cartons and field center.
 
@@ -283,6 +361,8 @@ def create_field(racen, deccen,
         Whether to cache the results to disk. Default is False.
     clobber : bool, optional
         Whether to overwrite existing cached target file. Default is False.
+    toggle_fibers : bool, optional
+        Whether to toggle fibers after assignment. Default is False.
     
     Returns
     -------
@@ -307,6 +387,9 @@ def create_field(racen, deccen,
                  observatory=observatory,
                  cadence=cadence,
                  design_mode=design_mode)
+
+    if toggle_fibers:
+        toggleFibers(cacheDir, field_id)
 
 
 def fields_from_file(input_yaml, clobber=False):
@@ -342,6 +425,7 @@ def fields_from_file(input_yaml, clobber=False):
             cartons = field.get('cartons', [])
         cadence = field.get('cadence', "bright_1x1")
         design_mode = field.get('design_mode', None)
+        toggle_fibers = field.get('toggle_fibers', False)
 
         print(f"Creating field {field_id} at RA={racen}, Dec={deccen} from file {input_yaml}")
 
@@ -353,7 +437,8 @@ def fields_from_file(input_yaml, clobber=False):
                      design_mode=design_mode,
                      cartons=cartons,
                      cache=cache,
-                     clobber=clobber)
+                     clobber=clobber,
+                     toggle_fibers=toggle_fibers)
 
 
 def one_field_from_file(input_yaml, clobber=False):
@@ -385,6 +470,7 @@ def one_field_from_file(input_yaml, clobber=False):
     field_id = field.get('field_id', 999999)
     cadence = field.get('cadence', "bright_1x1")
     design_mode = field.get('design_mode', None)
+    toggle_fibers = field.get('toggle_fibers', False)
 
     print(f"Creating field {field_id} at RA={racen}, Dec={deccen} from file {input_yaml}")
 
@@ -396,4 +482,5 @@ def one_field_from_file(input_yaml, clobber=False):
                  design_mode=design_mode,
                  cartons=cartons,
                  cache=cache,
-                 clobber=clobber)
+                 clobber=clobber,
+                 toggle_fibers=toggle_fibers)
