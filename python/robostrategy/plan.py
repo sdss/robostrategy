@@ -9,10 +9,12 @@ import fitsio
 import numpy as np
 import yaml
 
+import coordio.time
 from mugatu.fpsdesign import FPSDesign
 import roboscheduler.cadence
 import robostrategy.field as field
 from robostrategy.targets import get_targets, target_dtype
+import robostrategy.obstime as obstime
 
 from sdssdb.peewee.sdss6db import database as db
 
@@ -257,8 +259,6 @@ def assign_field(racen, deccen, targtab,
         roboscheduler.cadence.CadenceList().fromfits(test_cads)
 
     fitsoutfname = os.path.join(cacheDir, f"field_{field_id}.fits")
-
-    obsTime = Time.now().jd
     
     print(f"Making designs for {field_id} at {racen:.5f} {deccen:+.5f}")
     start = time.time()
@@ -301,6 +301,10 @@ def assign_field(racen, deccen, targtab,
     print(f"Done with RS, writing to {fitsoutfname}")
     f.tofits(filename=fitsoutfname)
 
+    ot = obstime.ObsTime(observatory=observatory.lower(),
+                         date=n.strftime("%Y-%m-%d"))
+    obsTime = coordio.time.Time(ot.nominal(lst=racen)).jd
+
     #### Mugatu Validation
     # create a mugatu.FPSDesign object that is specified as a manual design
     fps_design = FPSDesign(design_pk=-1,
@@ -335,7 +339,9 @@ def create_field(racen, deccen,
                  cartons=[],
                  cache=False,
                  clobber=False,
-                 toggle_fibers=False):
+                 toggle_fibers=False,
+                 nexp=1,
+                 fcadence="bright_1x1"):
     """
     Create a field from scratch given cartons and field center.
 
@@ -353,6 +359,8 @@ def create_field(racen, deccen,
         Observatory name, 'APO' or 'LCO'.
     cadence : str, optional
         Cadence string for the field. Default is "bright_1x1".
+    fcadence : str, optional
+        real cadence string for the field. Default is "bright_1x1".
     design_mode : str, optional
         Design mode for the field. If None, uses the default design mode.
     cartons : list of dict, optional
@@ -391,6 +399,10 @@ def create_field(racen, deccen,
     if toggle_fibers:
         toggleFibers(cacheDir, field_id)
 
+    with fitsio.FITS(os.path.join(cacheDir, f"field_{field_id}.fits"), "rw") as fits:
+        fits[0].write_key("NEXP", nexp)
+        fits[0].write_key("FCADENCE", fcadence)
+
 
 def fields_from_file(input_yaml, clobber=False):
     """
@@ -425,7 +437,9 @@ def fields_from_file(input_yaml, clobber=False):
             cartons = field.get('cartons', [])
         cadence = field.get('cadence', "bright_1x1")
         design_mode = field.get('design_mode', None)
+        nexp = field.get('nexp', 1)
         toggle_fibers = field.get('toggle_fibers', False)
+        fcadence = field.get('fcadence', "bright_1x1")
 
         print(f"Creating field {field_id} at RA={racen}, Dec={deccen} from file {input_yaml}")
 
@@ -438,7 +452,9 @@ def fields_from_file(input_yaml, clobber=False):
                      cartons=cartons,
                      cache=cache,
                      clobber=clobber,
-                     toggle_fibers=toggle_fibers)
+                     toggle_fibers=toggle_fibers,
+                     nexp=nexp,
+                     fcadence=fcadence)
 
 
 def one_field_from_file(input_yaml, clobber=False):
@@ -471,6 +487,8 @@ def one_field_from_file(input_yaml, clobber=False):
     cadence = field.get('cadence', "bright_1x1")
     design_mode = field.get('design_mode', None)
     toggle_fibers = field.get('toggle_fibers', False)
+    nexp = field.get('nexp', 1)
+    fcadence = field.get('fcadence', "bright_1x1")
 
     print(f"Creating field {field_id} at RA={racen}, Dec={deccen} from file {input_yaml}")
 
@@ -483,4 +501,6 @@ def one_field_from_file(input_yaml, clobber=False):
                  cartons=cartons,
                  cache=cache,
                  clobber=clobber,
-                 toggle_fibers=toggle_fibers)
+                 toggle_fibers=toggle_fibers,
+                 nexp=nexp,
+                 fcadence=fcadence)
