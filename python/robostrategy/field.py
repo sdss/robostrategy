@@ -1068,7 +1068,8 @@ class Field(object):
                 rmax = self.bright_stars_rmax[(design_mode, fiberType)]
                 bright_coords = self.bright_stars_coords[(design_mode, fiberType)]
                 itype = np.where(targets['fiberType'] == fiberType)[0]
-                ibright, itargets, d2d, d3d = astropy.coordinates.search_around_sky(bright_coords, target_coords[itype], rmax * astropy.units.arcsec)
+                ibright, itargets, d2d, d3d = astropy.coordinates.search_around_sky(bright_coords, target_coords[itype], 
+                                                                                    rmax * astropy.units.arcsec)
                 itooclose = np.where(d2d < bright['r_exclude'][ibright] *
                                      astropy.units.arcsec)[0]
                 bright_allowed[itype[itargets[itooclose]]] = 0

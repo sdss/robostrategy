@@ -151,10 +151,27 @@ def toggleFibers(cache_dir, field_id):
     targs = fitsio.read(rsfile)
     assn = fitsio.read(rsfile, ext=2)
 
-    switch = np.where((targs["category"] == "science") & (targs["fiberType"] == "APOGEE") & (assn["robotID"] > 0))
+    switch = np.where((targs["category"] == "science") & (targs["fiberType"] == "APOGEE") 
+                      & (assn["robotID"] > 0) & (["yso" in c for c in targs["carton"]]))
 
     # Ignorining equivrobotid, sciencerobotid as mugatu doesn't use them.
     # RS only uses them for accounting, I think. 
+
+
+    f = fitsio.FITS(rsfile)
+    hdr = f[0].read_header()
+    racen = float(hdr['RACEN'])
+    deccen = float(hdr['DECCEN'])
+    pa = np.float32(hdr['PA'])
+    observatory = hdr['OBS']
+    n = datetime.now()
+    targets = f['TARGET'].read()
+    f = field.Field(racen=racen, deccen=deccen, pa=pa,
+                    observatory=observatory.lower(), observe_epoch=n.strftime("%Y-%m-%d"),
+                    field_cadence="bright_1x1")
+    f._robot_locked = np.zeros((len(f.mastergrid.robotDict), 1), dtype=bool)
+    f.exposure_locked = np.array([bool(x == 'True') for x in hdr['EXPLOCK'].split()])
+    f.targets_fromarray(target_array=targets)
 
     collided = []
     passing = False
@@ -169,8 +186,21 @@ def toggleFibers(cache_dir, field_id):
                     continue
                 old = targs["carton"][i]
                 oid = targs["catalogid"][i]
-                use = np.where((targs["catalogid"] == oid) & (targs["carton"] == old.replace("apogee", "boss")))
-                assert len(use) == 1, f"Could not find unique replacement for {oid} {old}"
+                use = np.where((targs["catalogid"] == oid) & (targs["carton"] == old.replace("apogee", "boss")))[0]
+                if len(use) != 1:
+                    print(f"Could not find unique replacement for {oid} {old}, {np.where(targs['catalogid'] == oid)}")
+                    continue
+                try:
+                    f.assign_robot_exposure(robotID=assn['robotID'][i],
+                                            rsid=int(targs['rsid'][use][0]),
+                                            iexp=0, reset_satisfied=False,
+                                            reset_has_spare=False,
+                                            reset_count=False,
+                                            set_expflag=False)
+                except RuntimeError as e:
+                    collided.append(assn["robotID"][i])
+                    print(f"RuntimeError encountered for robotID {assn['robotID'][i]}: {e}")
+                    continue
 
                 dat["robotID"][i] = -1
                 dat["holeID"][i] = -1
@@ -183,15 +213,11 @@ def toggleFibers(cache_dir, field_id):
 
             # Overwrite the image data in extension 1
             fits[2].write(dat)
+        with fitsio.FITS(outfile, "rw") as fits:
+            # in case we run again after assigning real cadence
+            fits[0].write_key("NEXP", 1)
+            fits[0].write_key("FCADENCE", "bright_1x1")
 
-        f = fitsio.FITS(outfile)
-        hdr = f[0].read_header()
-
-        racen = np.float64(hdr['RACEN'])
-        deccen = np.float64(hdr['DECCEN'])
-        pa = np.float32(hdr['PA'])
-        observatory = hdr['OBS']
-        n = datetime.now()
         f = field.Field(racen=racen, deccen=deccen, pa=pa,
                         observatory=observatory.lower(), observe_epoch=n.strftime("%Y-%m-%d"),)
 
@@ -202,8 +228,11 @@ def toggleFibers(cache_dir, field_id):
 
         for iexp, rg in enumerate(f.robotgrids):
             for robotID in rg.robotDict:
-                if(rg.isCollided(robotID)):
-                    print("collided ", robotID)
+                try:
+                    if(rg.isCollided(robotID)):
+                        print("collided ", robotID)
+                        collided.append(robotID)
+                except RuntimeError as e:
                     collided.append(robotID)
         if len(collided) == 0:
             passing = True
