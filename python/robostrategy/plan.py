@@ -144,18 +144,18 @@ def toggleFibers(cache_dir, field_id):
         print(f"Using cadence file {cadfiles[0]}")
         roboscheduler.cadence.CadenceList().fromfits(cadfiles[0])
     else:
-        print("No cadence file found in {rundir}, using default test cadence".format(rundir=rundir))
-        test_cads = os.getenv("ROBOSTRATEGY_DATA") + "/test_cadences.fits"
-        roboscheduler.cadence.CadenceList().fromfits(test_cads)
+        print("No cadence file found in {rundir}, querying DB".format(rundir=rundir))
+        # test_cads = os.getenv("ROBOSTRATEGY_DATA") + "/test_cadences.fits"
+        roboscheduler.cadence.CadenceList().fromdb(version="v3")
 
     targs = fitsio.read(rsfile)
     assn = fitsio.read(rsfile, ext=2)
 
-    switch = np.where((targs["category"] == "science") & (targs["fiberType"] == "APOGEE") 
+    switch = np.where((targs["category"] == "science") & (targs["fiberType"] == "APOGEE")
                       & (assn["robotID"] > 0) & (["yso" in c for c in targs["carton"]]))
 
     # Ignorining equivrobotid, sciencerobotid as mugatu doesn't use them.
-    # RS only uses them for accounting, I think. 
+    # RS only uses them for accounting, I think.
 
 
     f = fitsio.FITS(rsfile)
